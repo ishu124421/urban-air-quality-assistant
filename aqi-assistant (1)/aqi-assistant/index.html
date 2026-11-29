@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Urban Air Quality Assistant</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#4a5565;--bd:#d5dae2;--ac:#0b5cad;
+--c0:#1b7a3a;--c1:#5b7f00;--c2:#8a5a00;--c3:#b3400a;--c4:#a3123a;--c5:#6b1d8a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0f1318;--card:#181e26;--tx:#eef1f5;--mut:#aab4c3;--bd:#2f3946;--ac:#6db3ff;
+--c0:#5fd08a;--c1:#b5d65a;--c2:#f0c05a;--c3:#ff9a5c;--c4:#ff7a9c;--c5:#d99cff}}
+:root[data-theme=dark]{--bg:#0f1318;--card:#181e26;--tx:#eef1f5;--mut:#aab4c3;--bd:#2f3946;--ac:#6db3ff;--c0:#5fd08a;--c1:#b5d65a;--c2:#f0c05a;--c3:#ff9a5c;--c4:#ff7a9c;--c5:#d99cff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main,header,footer{max-width:960px;margin:0 auto;padding:12px 16px}
+h1{font-size:1.4rem;margin:.2em 0}h2{font-size:1.1rem;margin:0 0 .5rem}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin:12px 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+label{display:block;font-size:.85rem;color:var(--mut)}
+select,button,input{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;min-height:44px}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+.badge{display:inline-block;border:2px solid currentColor;border-radius:8px;padding:2px 10px;font-weight:700}
+.big{font-size:3.2rem;font-weight:800;line-height:1}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.pol{border:1px solid var(--bd);border-radius:10px;padding:10px}
+.pol b{font-size:1.3rem}.mut{color:var(--mut);font-size:.9rem}
+.c0{color:var(--c0)}.c1{color:var(--c1)}.c2{color:var(--c2)}.c3{color:var(--c3)}.c4{color:var(--c4)}.c5{color:var(--c5)}
+.banner{border-left:6px solid var(--ac);padding:10px 12px;background:var(--card);border-radius:8px;margin:12px 0}
+.banner.warn{border-color:var(--c3)}.banner.err{border-color:var(--c4)}
+svg{width:100%;height:auto;display:block}
+table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{border-bottom:1px solid var(--bd);padding:4px 6px;text-align:left}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<header>
+<h1>Urban Air Quality Assistant</h1>
+<p class="mut">Understand AQI, pollutants and simple precautions. Standard: India CPCB National AQI.</p>
+</header>
+<main>
+<section class="card" aria-label="Controls">
+<div class="row">
+<div><label for="city">City</label><select id="city"></select></div>
+<div><label for="src">Data source</label><select id="src">
+<option value="demo">Demo mode (sample data)</option><option value="live">Live data (Open-Meteo)</option></select></div>
+<button id="loc" type="button">Use my location</button>
+<button id="refresh" type="button">Refresh</button>
+</div>
+</section>
+<div id="status" role="status" aria-live="polite"></div>
+<div id="out" hidden>
+<section class="card" aria-labelledby="h-now">
+<h2 id="h-now">Current air quality — <span id="cname"></span></h2>
+<div class="row" style="align-items:center;gap:16px">
+<div class="big" id="aqi"></div>
+<div><span class="badge" id="cat"></span><p class="mut" id="dom"></p></div>
+</div>
+<p class="mut" id="meta"></p>
+</section>
+<section class="card" aria-labelledby="h-plan"><h2 id="h-plan">Plan my outdoor activity</h2>
+<div class="row">
+<div><label for="pg">Who is going out?</label><select id="pg"><option value="general">Healthy adult</option><option value="children">Child</option><option value="elderly">Older adult</option><option value="outdoor">Outdoor worker</option><option value="sensitive">Sensitive (asthma, heart or lung condition)</option></select></div>
+<div><label for="pa">Activity</label><select id="pa"><option value="light">Light (walk, commute)</option><option value="moderate">Moderate (cycling, outdoor work)</option><option value="heavy">Intense (running, sport)</option></select></div>
+<div><label for="pm">Minutes outside</label><input id="pm" type="number" min="5" max="600" step="5" value="30" inputmode="numeric"></div>
+</div>
+<div id="plan-out" role="status" aria-live="polite"></div>
+<p class="mut">App-generated suggestion from the rules in <code>assistant.js</code>. General guidance, not medical advice.</p></section>
+<section class="card" aria-labelledby="h-pol"><h2 id="h-pol">Pollutants</h2><div class="grid" id="pols"></div>
+<details><summary>What do these mean?</summary><ul id="expl"></ul></details></section>
+<section class="card" aria-labelledby="h-adv"><h2 id="h-adv">Health advisory</h2>
+<p><strong>Official (CPCB) health impact:</strong> <span id="off"></span></p>
+<h3 style="font-size:1rem">App-generated suggestions (general guidance, not medical advice)</h3>
+<ul id="sug"></ul></section>
+<section class="card" aria-labelledby="h-tr"><h2 id="h-tr">Last 24 hours</h2>
+<div id="chart"></div>
+<details><summary>Show chart data as a table</summary><div class="wrap"><table id="tbl"></table></div></details></section>
+<section class="card" aria-labelledby="h-th"><h2 id="h-th">CPCB AQI categories</h2>
+<div class="wrap"><table id="cats"></table></div></section>
+</div>
+</main>
+<footer class="mut"><p id="src-note"></p><p>Sub-index = linear interpolation across CPCB breakpoints; overall AQI = highest sub-index (needs ≥3 pollutants incl. PM2.5 or PM10). Demo values are treated as hourly readings for illustration; CPCB uses 24-hour averages for most pollutants.</p></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
